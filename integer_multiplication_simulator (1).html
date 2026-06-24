@@ -1,0 +1,1249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Integer Multiplication Counter Simulator</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Outfit', sans-serif;
+            background-color: #f0f4f8;
+            user-select: none;
+        }
+        .title-font {
+            font-family: 'Fredoka One', cursive;
+        }
+        /* Custom drag styled cursors */
+        .counter-grab {
+            cursor: grab;
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+            user-select: none;
+            touch-action: none;
+        }
+        .counter-grab:active {
+            cursor: grabbing;
+            transform: scale(1.1);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.2);
+        }
+        .workspace-grid {
+            background-size: 20px 20px;
+            background-image: radial-gradient(circle, #cbd5e1 1px, transparent 1px);
+        }
+        /* Animation effects */
+        @keyframes pop {
+            0% { transform: scale(0.8); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: pop 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        @keyframes dissolve {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.25); filter: brightness(1.3) saturate(1.5); }
+            100% { transform: scale(0); opacity: 0; }
+        }
+        .animate-dissolve {
+            animation: dissolve 0.4s cubic-bezier(0.6, -0.28, 0.735, 0.045) forwards;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col text-slate-800">
+
+    <!-- Header -->
+    <header class="bg-gradient-to-r from-amber-500 via-orange-600 to-red-600 text-white shadow-md px-6 py-4">
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="bg-white text-orange-600 p-2 rounded-xl shadow-inner">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-2xl md:text-3xl title-font tracking-wide">Integer Multi-Counter</h1>
+                    <p class="text-xs text-orange-100 font-medium">Drag & drop counters and draw grouping rings to solve math models!</p>
+                </div>
+            </div>
+            <!-- Progress stats -->
+            <div class="flex items-center gap-4 bg-white/10 px-4 py-2 rounded-2xl backdrop-blur-sm">
+                <div class="text-right">
+                    <span class="text-xs text-orange-200 block font-semibold uppercase tracking-wider">Progress</span>
+                    <span class="text-lg font-bold" id="progress-text">0 / 12 Solved</span>
+                </div>
+                <div class="w-24 bg-white/20 h-3 rounded-full overflow-hidden">
+                    <div id="progress-bar" class="bg-gradient-to-r from-yellow-300 to-yellow-500 h-full w-0 transition-all duration-500"></div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- Left Sidebar: Questions Grid -->
+        <section class="lg:col-span-3 bg-white rounded-3xl p-5 shadow-sm border border-slate-200/80 flex flex-col gap-4">
+            <div class="flex items-center justify-between">
+                <h2 class="font-bold text-lg text-slate-700 flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-orange-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    Select Question
+                </h2>
+                <button id="reset-progress" class="text-xs text-red-500 hover:text-red-700 font-semibold transition hover:underline">Reset All</button>
+            </div>
+            
+            <!-- 12 Question Buttons -->
+            <div class="grid grid-cols-4 gap-2.5" id="questions-grid">
+                <!-- Dynamically generated buttons go here -->
+            </div>
+
+            <!-- Concept Cheat Sheet Card -->
+            <div class="mt-auto bg-slate-50 border border-slate-200/60 p-4 rounded-2xl text-xs space-y-2.5">
+                <span class="font-bold text-slate-700 block text-sm">💡 Quick Concept Guide</span>
+                <div class="flex items-start gap-2">
+                    <span class="bg-yellow-100 text-yellow-800 font-bold px-1.5 py-0.5 rounded text-[10px] uppercase">Positive Factor</span>
+                    <span class="text-slate-600">Means <strong>"Add"</strong> groups of counters to the canvas.</span>
+                </div>
+                <div class="flex items-start gap-2">
+                    <span class="bg-red-100 text-red-800 font-bold px-1.5 py-0.5 rounded text-[10px] uppercase">Negative Factor</span>
+                    <span class="text-slate-600">Means <strong>"Remove"</strong> groups of counters from zero pairs.</span>
+                </div>
+                <div class="flex items-center gap-2 border-t border-slate-200/80 pt-2 mt-1">
+                    <div class="w-4 h-4 rounded-full bg-yellow-400 text-slate-900 flex items-center justify-center font-bold text-[10px] border border-yellow-500">+</div>
+                    <div class="w-4 h-4 rounded-full bg-red-500 text-white flex items-center justify-center font-bold text-[10px]">-</div>
+                    <span class="font-semibold text-slate-500">= Zero Pair (0 net value)</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Right Side: Working Space & Concept Interactive Simulator -->
+        <section class="lg:col-span-9 flex flex-col gap-5">
+            
+            <!-- Target Formula & Prompt Display -->
+            <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200/80 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                <div>
+                    <span class="text-xs font-bold text-orange-600 tracking-wider uppercase block mb-1">Question <span id="current-q-num">1</span> of 12</span>
+                    <div class="flex items-center gap-3">
+                        <span id="equation-display" class="text-3xl md:text-4xl title-font text-slate-800 tracking-wide">
+                            2 &times; 3
+                        </span>
+                        <span class="text-2xl font-bold text-slate-400">=</span>
+                        <div class="relative">
+                            <input type="number" id="answer-input" placeholder="?" 
+                                class="w-20 md:w-24 text-center text-2xl md:text-3xl font-extrabold text-orange-600 border-b-4 border-orange-400 focus:border-orange-600 focus:outline-none bg-slate-50 rounded-xl py-1 transition-all">
+                        </div>
+                    </div>
+                </div>
+                <!-- Interactive explanation / Help text dynamically updated -->
+                <div class="bg-orange-50/70 rounded-2xl p-4 max-w-md border border-orange-100/80">
+                    <h4 class="font-bold text-orange-900 text-sm mb-1 flex items-center gap-1.5">
+                        <span class="animate-bounce">👉</span> How to represent this:
+                    </h4>
+                    <p id="conceptual-guidance" class="text-xs md:text-sm text-orange-950 leading-relaxed">
+                        Drag 2 groups of 3 positive counters into the box.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Main Working Area -->
+            <div class="flex-1 bg-white rounded-3xl p-5 shadow-sm border border-slate-200/80 flex flex-col min-h-[500px]">
+                
+                <!-- Supply deck / Infinite spawner piles -->
+                <div class="pb-4 border-b border-slate-100 flex flex-col xl:flex-row items-center justify-between gap-4">
+                    <div>
+                        <span class="text-xs font-bold uppercase tracking-wider text-slate-500 block mb-1">Infinite Supply Deck</span>
+                        <p class="text-[11px] text-slate-400">Drag counters from these piles onto the board below!</p>
+                    </div>
+                    
+                    <div class="flex flex-wrap items-center justify-center gap-4">
+                        <!-- Positive Spawner Pile -->
+                        <div class="flex flex-col items-center">
+                            <div id="source-pos" class="w-12 h-12 rounded-full bg-yellow-400 border-2 border-yellow-300 text-slate-900 font-black flex items-center justify-center text-xl shadow-md cursor-grab hover:scale-105 active:scale-95 transition-transform select-none">
+                                +
+                            </div>
+                            <span class="text-[9px] font-bold text-slate-500 mt-1">Yellow (+1)</span>
+                        </div>
+
+                        <!-- Negative Spawner Pile -->
+                        <div class="flex flex-col items-center">
+                            <div id="source-neg" class="w-12 h-12 rounded-full bg-red-500 border-2 border-red-400 text-white font-black flex items-center justify-center text-xl shadow-md cursor-grab hover:scale-105 active:scale-95 transition-transform select-none">
+                                -
+                            </div>
+                            <span class="text-[9px] font-bold text-slate-500 mt-1">Red (-1)</span>
+                        </div>
+
+                        <!-- Zero Pair Spawner Pile -->
+                        <div class="flex flex-col items-center">
+                            <div id="source-pair" class="w-12 h-12 rounded-full bg-indigo-500 border-2 border-indigo-400 text-white font-bold flex items-center justify-center shadow-md cursor-grab hover:scale-105 active:scale-95 transition-transform select-none">
+                                <div class="flex -space-x-1 pointer-events-none">
+                                    <span class="w-4 h-4 rounded-full bg-yellow-400 text-slate-900 flex items-center justify-center font-extrabold text-[8px] border border-yellow-300">+</span>
+                                    <span class="w-4 h-4 rounded-full bg-red-500 text-white flex items-center justify-center font-extrabold text-[8px] border border-red-400">-</span>
+                                </div>
+                            </div>
+                            <span class="text-[9px] font-bold text-indigo-600 mt-1">Zero Pair (0)</span>
+                        </div>
+
+                        <div class="h-8 w-px bg-slate-200"></div>
+
+                        <!-- Drawing interaction Toolbar -->
+                        <div class="bg-slate-100 p-1.5 rounded-2xl flex flex-wrap items-center gap-2 border border-slate-200 shadow-inner">
+                            <!-- Drag / Write / Erase mode -->
+                            <div class="flex bg-white rounded-xl p-0.5 shadow-xs border border-slate-200">
+                                <button id="tool-drag" class="flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-bold transition-all bg-indigo-600 text-white" title="Interact with counters">
+                                    🖐️ Drag
+                                </button>
+                                <button id="tool-pen" class="flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-bold transition-all hover:bg-slate-100 text-slate-600" title="Draw on the canvas">
+                                    ✏️ Pen
+                                </button>
+                                <button id="tool-eraser" class="flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-bold transition-all hover:bg-slate-100 text-slate-600" title="Erase drawings">
+                                    🧽 Eraser
+                                </button>
+                            </div>
+
+                            <!-- Ink Color Palette -->
+                            <div id="ink-color-container" class="flex items-center gap-1 border-l border-slate-200 pl-2 hidden">
+                                <button data-color="#4f46e5" class="w-5 h-5 rounded-full bg-indigo-600 border-2 border-white ring-2 ring-indigo-600/50 scale-110 transition-transform color-swatch"></button>
+                                <button data-color="#059669" class="w-5 h-5 rounded-full bg-emerald-600 border-2 border-white hover:scale-110 transition-transform color-swatch"></button>
+                                <button data-color="#db2777" class="w-5 h-5 rounded-full bg-pink-600 border-2 border-white hover:scale-110 transition-transform color-swatch"></button>
+                                <button data-color="#d97706" class="w-5 h-5 rounded-full bg-amber-600 border-2 border-white hover:scale-110 transition-transform color-swatch"></button>
+                            </div>
+
+                            <!-- Thickness Selector -->
+                            <div id="ink-size-container" class="flex items-center bg-white rounded-xl px-2 py-1 gap-1 border border-slate-200 hidden">
+                                <span class="text-[10px] text-slate-400 mr-1 font-semibold">Width:</span>
+                                <button data-size="3" class="px-2 py-0.5 text-[10px] font-bold rounded hover:bg-slate-100 text-slate-700 size-swatch">Thin</button>
+                                <button data-size="6" class="px-2 py-0.5 text-[10px] font-bold rounded bg-indigo-100 text-indigo-700 size-swatch">Mid</button>
+                                <button data-size="12" class="px-2 py-0.5 text-[10px] font-bold rounded hover:bg-slate-100 text-slate-700 size-swatch">Thick</button>
+                            </div>
+
+                            <button id="btn-clear-drawings" class="flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-bold text-slate-500 hover:text-red-500 hover:bg-red-50 transition-colors" title="Clear drawings only">
+                                🧹 Clear Ink
+                            </button>
+                        </div>
+
+                        <div class="h-8 w-px bg-slate-200 hidden sm:block"></div>
+
+                        <!-- Manual Clear Option -->
+                        <button id="btn-clear" class="bg-slate-100 hover:bg-slate-200 text-slate-600 px-4 py-2 rounded-2xl font-bold text-xs flex items-center gap-1.5 transition">
+                            🗑️ Clear Board
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Canvas Board -->
+                <div id="working-canvas" class="flex-1 relative workspace-grid rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/50 my-4 overflow-hidden min-h-[350px]">
+                    
+                    <!-- Freehand Drawing Canvas Overlay -->
+                    <canvas id="drawing-canvas" class="absolute inset-0 z-0 pointer-events-none"></canvas>
+
+                    <!-- Empty board guide text when no counters are on board -->
+                    <div id="empty-canvas-message" class="absolute inset-0 flex flex-col items-center justify-center text-slate-400 p-6 pointer-events-none z-10">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 text-slate-300 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 9v3m0 0v3m0-3h3m-3 0H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <p class="font-semibold text-sm">Workspace is empty</p>
+                        <p class="text-xs text-center max-w-xs mt-1">Drag counters from the supply piles or switch to the Pen tool to draw groupings!</p>
+                    </div>
+
+                    <!-- Dynamic Trash Zone when dragging -->
+                    <div id="trash-zone" class="absolute bottom-4 right-4 w-16 h-16 rounded-2xl bg-slate-100 border-2 border-dashed border-slate-300 flex flex-col items-center justify-center text-slate-400 transition-all z-20 opacity-30 hover:opacity-100 pointer-events-none">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                        </svg>
+                        <span class="text-[9px] font-bold uppercase mt-0.5">Trash</span>
+                    </div>
+
+                    <!-- Elements will be spawned and dragged here dynamically -->
+                </div>
+
+                <!-- Footer Evaluation Bar -->
+                <div class="flex flex-col sm:flex-row items-center justify-between gap-4 pt-3 border-t border-slate-100">
+                    <div class="flex items-center gap-4 text-sm font-semibold">
+                        <div class="flex items-center gap-1.5">
+                            <span class="w-3.5 h-3.5 rounded-full bg-yellow-400 border border-yellow-300"></span>
+                            <span>Positives (+): <strong id="count-pos" class="text-yellow-600 text-base">0</strong></span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="w-3.5 h-3.5 rounded-full bg-red-500"></span>
+                            <span>Negatives (-): <strong id="count-neg" class="text-red-600 text-base">0</strong></span>
+                        </div>
+                        <div class="h-4 w-px bg-slate-200"></div>
+                        <div class="bg-orange-50 px-3 py-1 rounded-lg text-orange-900 flex items-center gap-1.5">
+                            <span>Current Net Value:</span>
+                            <span id="count-net" class="font-bold text-lg">0</span>
+                        </div>
+                    </div>
+
+                    <div class="flex gap-2 w-full sm:w-auto">
+                        <button id="btn-show-hint" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-5 py-3 rounded-2xl font-bold text-sm transition flex-1 sm:flex-none">
+                            💡 Show Hint
+                        </button>
+                        <button id="btn-check" class="bg-gradient-to-r from-orange-500 to-red-600 hover:from-orange-600 hover:to-red-700 text-white px-8 py-3 rounded-2xl font-bold text-sm shadow-md shadow-orange-100 hover:shadow-orange-200 transition flex-1 sm:flex-none">
+                            Verify Model & Answer
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- Detailed feedback / Dialog Modal -->
+    <div id="feedback-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 hidden">
+        <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-100 p-6 animate-pop flex flex-col items-center text-center">
+            <!-- Icon -->
+            <div id="modal-icon-container" class="w-16 h-16 rounded-full flex items-center justify-center mb-4">
+                <!-- SVG injected dynamically -->
+            </div>
+            
+            <h3 id="modal-title" class="text-2xl font-bold text-slate-800 title-font mb-2">Great Job!</h3>
+            <p id="modal-message" class="text-slate-600 text-sm leading-relaxed mb-6">
+                Your mathematical model accurately represents the multiplication expression.
+            </p>
+
+            <div class="w-full flex gap-3">
+                <button id="modal-btn-close" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3 px-5 rounded-2xl text-sm transition flex-1">
+                    Stay on Question
+                </button>
+                <button id="modal-btn-next" class="bg-orange-600 hover:bg-orange-700 text-white font-bold py-3 px-5 rounded-2xl text-sm transition flex-1">
+                    Next Question
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hint Modal -->
+    <div id="hint-modal" class="fixed inset-0 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4 z-50 hidden">
+        <div class="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-slate-100 p-6 animate-pop">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+                <h3 class="text-xl font-bold text-orange-900 title-font flex items-center gap-2">
+                    💡 Concept & Hint Guide
+                </h3>
+                <button id="hint-modal-close" class="text-slate-400 hover:text-slate-600 text-xl font-bold">&times;</button>
+            </div>
+            <div class="space-y-4 text-sm text-slate-600 leading-relaxed">
+                <div>
+                    <h4 class="font-bold text-slate-800 mb-1">Understanding the Signs:</h4>
+                    <p id="hint-desc" class="text-xs md:text-sm">
+                        <!-- Filled dynamically -->
+                    </p>
+                </div>
+                <div class="bg-slate-50 p-4 rounded-2xl border border-slate-100">
+                    <h4 class="font-bold text-slate-800 mb-2 text-xs uppercase tracking-wider">Example Simulation Steps:</h4>
+                    <ol id="hint-steps" class="list-decimal list-inside space-y-1.5 text-xs text-slate-600">
+                        <!-- Filled dynamically -->
+                    </ol>
+                </div>
+                <div class="text-xs text-orange-600 font-semibold bg-orange-50 p-3 rounded-xl flex items-start gap-2">
+                    <span>💡</span>
+                    <span>Remember: When the multiplier is positive, we add items to the canvas. When it is negative, we must "remove" items from zero pairs to model subtracting groups.</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Celebration/Particle overlay -->
+    <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-50 hidden"></canvas>
+
+    <!-- Core Simulator Script -->
+    <script>
+        // 12 Graded Interactive Questions
+        const questions = [
+            { id: 1, multiplier: 2, multiplicand: 3, description: "2 groups of 3 positive counters" },
+            { id: 2, multiplier: 4, multiplicand: 1, description: "4 groups of 1 positive counter" },
+            { id: 3, multiplier: 3, multiplicand: -2, description: "3 groups of 2 negative counters" },
+            { id: 4, multiplier: 2, multiplicand: -4, description: "2 groups of 4 negative counters" },
+            { id: 5, multiplier: 1, multiplicand: -5, description: "1 group of 5 negative counters" },
+            { id: 6, multiplier: -2, multiplicand: 3, description: "Take away 2 groups of 3 positive counters from zero pairs" },
+            { id: 7, multiplier: -3, multiplicand: 2, description: "Take away 3 groups of 2 positive counters from zero pairs" },
+            { id: 8, multiplier: -2, multiplicand: -4, description: "Take away 2 groups of 4 negative counters from zero pairs" },
+            { id: 9, multiplier: -4, multiplicand: -2, description: "Take away 4 groups of 2 negative counters from zero pairs" },
+            { id: 10, multiplier: -1, multiplicand: -3, description: "Take away 1 group of 3 negative counters from zero pairs" },
+            { id: 11, multiplier: -3, multiplicand: -3, description: "Take away 3 groups of 3 negative counters from zero pairs" },
+            { id: 12, multiplier: -2, multiplicand: -5, description: "Take away 2 groups of 5 negative counters from zero pairs" }
+        ];
+
+        // State variables
+        let currentQuestionIdx = 0;
+        let counters = []; // Array of objects holding each counter coordinate, sign, dom node.
+        let counterIdSeq = 0;
+        let solvedQuestions = new Set();
+        
+        // Interactive Drawing States
+        let activeTool = 'drag'; // 'drag', 'pen', 'eraser'
+        let isDrawing = false;
+        let penColor = '#4f46e5'; // Indigo default color
+        let penLineWidth = 6;
+        let lastX = 0;
+        let lastY = 0;
+
+        // DOM elements
+        const questionsGrid = document.getElementById('questions-grid');
+        const currentQNumSpan = document.getElementById('current-q-num');
+        const equationDisplay = document.getElementById('equation-display');
+        const answerInput = document.getElementById('answer-input');
+        const conceptualGuidance = document.getElementById('conceptual-guidance');
+        const workingCanvas = document.getElementById('working-canvas');
+        const drawingCanvas = document.getElementById('drawing-canvas');
+        const ctx2d = drawingCanvas.getContext('2d');
+        const emptyCanvasMessage = document.getElementById('empty-canvas-message');
+        const trashZone = document.getElementById('trash-zone');
+        
+        const countPosSpan = document.getElementById('count-pos');
+        const countNegSpan = document.getElementById('count-neg');
+        const countNetSpan = document.getElementById('count-net');
+        
+        const sourcePos = document.getElementById('source-pos');
+        const sourceNeg = document.getElementById('source-neg');
+        const sourcePair = document.getElementById('source-pair');
+        const btnClear = document.getElementById('btn-clear');
+        const btnCheck = document.getElementById('btn-check');
+        const btnShowHint = document.getElementById('btn-show-hint');
+
+        // Drawing controls buttons
+        const toolDragBtn = document.getElementById('tool-drag');
+        const toolPenBtn = document.getElementById('tool-pen');
+        const toolEraserBtn = document.getElementById('tool-eraser');
+        const btnClearDrawings = document.getElementById('btn-clear-drawings');
+        const inkColorContainer = document.getElementById('ink-color-container');
+        const inkSizeContainer = document.getElementById('ink-size-container');
+        
+        const feedbackModal = document.getElementById('feedback-modal');
+        const modalIconContainer = document.getElementById('modal-icon-container');
+        const modalTitle = document.getElementById('modal-title');
+        const modalMessage = document.getElementById('modal-message');
+        const modalBtnClose = document.getElementById('modal-btn-close');
+        const modalBtnNext = document.getElementById('modal-btn-next');
+        
+        const hintModal = document.getElementById('hint-modal');
+        const hintModalClose = document.getElementById('hint-modal-close');
+        const hintDesc = document.getElementById('hint-desc');
+        const hintSteps = document.getElementById('hint-steps');
+        const resetProgressBtn = document.getElementById('reset-progress');
+
+        // Drag State
+        let activeDragCounter = null;
+        let dragOffsetX = 0;
+        let dragOffsetY = 0;
+
+        // Initialize Simulator
+        window.addEventListener('load', () => {
+            // Load progress from localStorage if exists
+            const savedProgress = localStorage.getItem('integer_mult_solved');
+            if (savedProgress) {
+                try {
+                    solvedQuestions = new Set(JSON.parse(savedProgress));
+                } catch(e) {
+                    solvedQuestions = new Set();
+                }
+            }
+
+            renderQuestionsGrid();
+            loadQuestion(0);
+            updateProgressTracker();
+
+            // Sized rendering safety guard: trigger layout sizing
+            setTimeout(resizeDrawingCanvas, 150);
+
+            // Set up Global mouseup/touchend drag release
+            window.addEventListener('mouseup', endDrag);
+            window.addEventListener('touchend', endDrag);
+            window.addEventListener('mousemove', handleDrag);
+            window.addEventListener('touchmove', handleDrag, { passive: false });
+        });
+
+        // Event for resizing canvas overlay
+        window.addEventListener('resize', resizeDrawingCanvas);
+
+        function resizeDrawingCanvas() {
+            const canvasRect = workingCanvas.getBoundingClientRect();
+            const currentW = drawingCanvas.width;
+            const currentH = drawingCanvas.height;
+
+            let tempCanvas = null;
+            // Only attempt to copy and buffer if the existing drawing canvas has non-zero sizes
+            if (currentW > 0 && currentH > 0) {
+                tempCanvas = document.createElement('canvas');
+                tempCanvas.width = currentW;
+                tempCanvas.height = currentH;
+                const tempCtx = tempCanvas.getContext('2d');
+                try {
+                    tempCtx.drawImage(drawingCanvas, 0, 0);
+                } catch (e) {
+                    tempCanvas = null; // Guard against silent browser canvas exceptions
+                }
+            }
+
+            // Resize (Use container sizes, fallback to safe defaults)
+            drawingCanvas.width = canvasRect.width || 400;
+            drawingCanvas.height = canvasRect.height || 300;
+
+            // Redraw old artwork if we successfully cached it
+            if (tempCanvas && tempCanvas.width > 0 && tempCanvas.height > 0) {
+                try {
+                    ctx2d.drawImage(tempCanvas, 0, 0);
+                } catch (e) {
+                    console.warn("Could not restore canvas drawings:", e);
+                }
+            }
+        }
+
+        // Setup Events on Supply Deck
+        sourcePos.addEventListener('mousedown', (e) => {
+            if (activeTool !== 'drag') setTool('drag');
+            startDragFromSource(e, 'positive');
+        });
+        sourcePos.addEventListener('touchstart', (e) => {
+            if (activeTool !== 'drag') setTool('drag');
+            startDragFromSource(e, 'positive');
+        }, { passive: false });
+
+        sourceNeg.addEventListener('mousedown', (e) => {
+            if (activeTool !== 'drag') setTool('drag');
+            startDragFromSource(e, 'negative');
+        });
+        sourceNeg.addEventListener('touchstart', (e) => {
+            if (activeTool !== 'drag') setTool('drag');
+            startDragFromSource(e, 'negative');
+        }, { passive: false });
+
+        sourcePair.addEventListener('mousedown', (e) => {
+            if (activeTool !== 'drag') setTool('drag');
+            startDragFromSource(e, 'pair');
+        });
+        sourcePair.addEventListener('touchstart', (e) => {
+            if (activeTool !== 'drag') setTool('drag');
+            startDragFromSource(e, 'pair');
+        }, { passive: false });
+
+        btnClear.addEventListener('click', () => clearBoard(true));
+        btnCheck.addEventListener('click', checkWorkingModel);
+        btnShowHint.addEventListener('click', showGuidanceHint);
+        
+        modalBtnClose.addEventListener('click', () => feedbackModal.classList.add('hidden'));
+        modalBtnNext.addEventListener('click', () => {
+            feedbackModal.classList.add('hidden');
+            if (currentQuestionIdx < questions.length - 1) {
+                loadQuestion(currentQuestionIdx + 1);
+            }
+        });
+        hintModalClose.addEventListener('click', () => hintModal.classList.add('hidden'));
+        resetProgressBtn.addEventListener('click', () => {
+            if (confirm("Are you sure you want to reset your solved questions history?")) {
+                solvedQuestions.clear();
+                localStorage.setItem('integer_mult_solved', JSON.stringify([]));
+                updateProgressTracker();
+                renderQuestionsGrid();
+            }
+        });
+
+        // Set up Drawing Tools actions
+        toolDragBtn.addEventListener('click', () => setTool('drag'));
+        toolPenBtn.addEventListener('click', () => setTool('pen'));
+        toolEraserBtn.addEventListener('click', () => setTool('eraser'));
+        btnClearDrawings.addEventListener('click', () => {
+            ctx2d.clearRect(0, 0, drawingCanvas.width, drawingCanvas.height);
+        });
+
+        // Initialize Palette selections
+        document.querySelectorAll('.color-swatch').forEach(swatch => {
+            swatch.addEventListener('click', (e) => {
+                document.querySelectorAll('.color-swatch').forEach(s => s.classList.remove('scale-110', 'ring-2', 'ring-indigo-600/50'));
+                swatch.classList.add('scale-110', 'ring-2', 'ring-indigo-600/50');
+                penColor = swatch.getAttribute('data-color');
+                setTool('pen');
+            });
+        });
+
+        // Initialize Thickness selections
+        document.querySelectorAll('.size-swatch').forEach(swatch => {
+            swatch.addEventListener('click', (e) => {
+                document.querySelectorAll('.size-swatch').forEach(s => s.className = "px-2 py-0.5 text-[10px] font-bold rounded hover:bg-slate-100 text-slate-700 size-swatch");
+                swatch.className = "px-2 py-0.5 text-[10px] font-bold rounded bg-indigo-100 text-indigo-700 size-swatch";
+                penLineWidth = parseInt(swatch.getAttribute('data-size'), 10);
+                if (activeTool !== 'eraser') setTool('pen');
+            });
+        });
+
+        // Mouse/Touch Drawing listeners on Overlay Canvas
+        drawingCanvas.addEventListener('mousedown', startDrawingInk);
+        drawingCanvas.addEventListener('mousemove', drawInk);
+        drawingCanvas.addEventListener('mouseup', stopDrawingInk);
+        drawingCanvas.addEventListener('mouseout', stopDrawingInk);
+
+        drawingCanvas.addEventListener('touchstart', (e) => {
+            const touch = e.touches[0];
+            const mouseEvent = new MouseEvent('mousedown', {
+                clientX: touch.clientX,
+                clientY: touch.clientY
+            });
+            drawingCanvas.dispatchEvent(mouseEvent);
+        }, { passive: false });
+
+        drawingCanvas.addEventListener('touchmove', (e) => {
+            const touch = e.touches[0];
+            const mouseEvent = new MouseEvent('mousemove', {
+                clientX: touch.clientX,
+                clientY: touch.clientY
+            });
+            drawingCanvas.dispatchEvent(mouseEvent);
+            if (e.cancelable) e.preventDefault();
+        }, { passive: false });
+
+        drawingCanvas.addEventListener('touchend', () => {
+            const mouseEvent = new MouseEvent('mouseup', {});
+            drawingCanvas.dispatchEvent(mouseEvent);
+        });
+
+        function setTool(tool) {
+            activeTool = tool;
+            
+            // UI Active Tool highlights
+            toolDragBtn.className = "flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-bold transition-all";
+            toolPenBtn.className = "flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-bold transition-all";
+            toolEraserBtn.className = "flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-bold transition-all";
+
+            if (tool === 'drag') {
+                toolDragBtn.className += " bg-indigo-600 text-white shadow-sm";
+                toolPenBtn.className += " hover:bg-slate-100 text-slate-600";
+                toolEraserBtn.className += " hover:bg-slate-100 text-slate-600";
+                drawingCanvas.classList.add('pointer-events-none');
+                drawingCanvas.classList.remove('cursor-crosshair');
+                inkColorContainer.classList.add('hidden');
+                inkSizeContainer.classList.add('hidden');
+            } else if (tool === 'pen') {
+                toolDragBtn.className += " hover:bg-slate-100 text-slate-600";
+                toolPenBtn.className += " bg-indigo-600 text-white shadow-sm";
+                toolEraserBtn.className += " hover:bg-slate-100 text-slate-600";
+                drawingCanvas.classList.remove('pointer-events-none');
+                drawingCanvas.classList.add('cursor-crosshair');
+                inkColorContainer.classList.remove('hidden');
+                inkSizeContainer.classList.remove('hidden');
+            } else if (tool === 'eraser') {
+                toolDragBtn.className += " hover:bg-slate-100 text-slate-600";
+                toolPenBtn.className += " hover:bg-slate-100 text-slate-600";
+                toolEraserBtn.className += " bg-indigo-600 text-white shadow-sm";
+                drawingCanvas.classList.remove('pointer-events-none');
+                drawingCanvas.classList.add('cursor-crosshair');
+                inkColorContainer.classList.add('hidden');
+                inkSizeContainer.classList.remove('hidden');
+            }
+        }
+
+        // Pen Drawing Physics
+        function startDrawingInk(e) {
+            if (activeTool === 'drag') return;
+            isDrawing = true;
+            
+            const rect = drawingCanvas.getBoundingClientRect();
+            lastX = e.clientX - rect.left;
+            lastY = e.clientY - rect.top;
+        }
+
+        function drawInk(e) {
+            if (!isDrawing || activeTool === 'drag') return;
+
+            const rect = drawingCanvas.getBoundingClientRect();
+            const currentX = e.clientX - rect.left;
+            const currentY = e.clientY - rect.top;
+
+            ctx2d.beginPath();
+            ctx2d.moveTo(lastX, lastY);
+            ctx2d.lineTo(currentX, currentY);
+
+            if (activeTool === 'pen') {
+                ctx2d.globalCompositeOperation = 'source-over';
+                ctx2d.strokeStyle = penColor;
+                ctx2d.lineWidth = penLineWidth;
+                ctx2d.lineCap = 'round';
+                ctx2d.lineJoin = 'round';
+            } else if (activeTool === 'eraser') {
+                ctx2d.globalCompositeOperation = 'destination-out';
+                ctx2d.lineWidth = penLineWidth * 3.5; // Make erasing slightly wider
+                ctx2d.lineCap = 'round';
+                ctx2d.lineJoin = 'round';
+            }
+
+            ctx2d.stroke();
+            lastX = currentX;
+            lastY = currentY;
+        }
+
+        function stopDrawingInk() {
+            isDrawing = false;
+        }
+
+        // Key down check answer support
+        answerInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                checkWorkingModel();
+            }
+        });
+
+        // Render Questions Sidebar Selection
+        function renderQuestionsGrid() {
+            questionsGrid.innerHTML = '';
+            questions.forEach((q, idx) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = `h-12 rounded-2xl font-bold flex flex-col items-center justify-center border-2 transition relative active:scale-95`;
+                
+                // Active/Unsolved/Solved styling
+                if (idx === currentQuestionIdx) {
+                    btn.className += ` border-orange-600 bg-orange-50 text-orange-700 shadow-sm`;
+                } else if (solvedQuestions.has(q.id)) {
+                    btn.className += ` border-yellow-500 bg-yellow-50 text-amber-800`;
+                } else {
+                    btn.className += ` border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50 text-slate-700`;
+                }
+
+                // Question number and multiplier info
+                btn.innerHTML = `
+                    <span class="text-sm font-black">${q.id}</span>
+                    <span class="text-[9px] uppercase font-semibold text-slate-400 leading-none">${q.multiplier > 0 ? '+' : '-'}&times;${q.multiplicand > 0 ? '+' : '-'}</span>
+                `;
+
+                // Checked indicator badge
+                if (solvedQuestions.has(q.id)) {
+                    const badge = document.createElement('span');
+                    badge.className = "absolute -top-1.5 -right-1.5 bg-yellow-400 border border-yellow-500 text-yellow-950 rounded-full p-0.5 text-[8px] font-bold shadow-sm";
+                    badge.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="h-2.5 w-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>`;
+                    btn.appendChild(badge);
+                }
+
+                btn.addEventListener('click', () => loadQuestion(idx));
+                questionsGrid.appendChild(btn);
+            });
+        }
+
+        // Load Question Logic
+        function loadQuestion(index) {
+            currentQuestionIdx = index;
+            const q = questions[index];
+            
+            currentQNumSpan.textContent = q.id;
+            
+            // Format multiplication expression properly using times symbol & parentheses
+            const formattedMultiplier = q.multiplier;
+            const formattedMultiplicand = q.multiplicand < 0 ? `(${q.multiplicand})` : q.multiplicand;
+            equationDisplay.innerHTML = `${formattedMultiplier} &times; ${formattedMultiplicand}`;
+            
+            // Focus on input
+            answerInput.value = '';
+            answerInput.focus();
+
+            // Set instructional help texts
+            updateConceptualTexts(q);
+            
+            // Auto update layout highlight
+            renderQuestionsGrid();
+            
+            // Reset the counters on change
+            clearBoard(false); // don't notify
+        }
+
+        function updateConceptualTexts(q) {
+            const mult = q.multiplier;
+            const cand = q.multiplicand;
+            let guide = "";
+
+            if (mult > 0) {
+                // Positive multiplier: Add groups
+                const groupPlural = mult > 1 ? "groups" : "group";
+                const itemPlural = Math.abs(cand) > 1 ? "counters" : "counter";
+                const typeText = cand > 0 ? "positive (+)" : "negative (-)";
+                guide = `Add <strong>${mult} ${groupPlural}</strong> of <strong>${Math.abs(cand)} ${typeText} ${itemPlural}</strong> to the workspace.`;
+            } else {
+                // Negative multiplier: Subtract groups from zero pairs
+                const groupPlural = Math.abs(mult) > 1 ? "groups" : "group";
+                const itemPlural = Math.abs(cand) > 1 ? "counters" : "counter";
+                const typeText = cand > 0 ? "positive (+)" : "negative (-)";
+                
+                guide = `To multiply by a negative, first add <strong>${Math.abs(mult) * Math.abs(cand)} zero pairs</strong>. Then <strong>take away</strong> (delete) ${Math.abs(mult)} ${groupPlural} of ${Math.abs(cand)} ${typeText} ${itemPlural}.`;
+            }
+
+            conceptualGuidance.innerHTML = guide;
+        }
+
+        // Infinite Spawner Deck Drag Handlers
+        function startDragFromSource(e, type) {
+            const canvasRect = workingCanvas.getBoundingClientRect();
+            const clientX = e.type.startsWith('touch') ? e.touches[0].clientX : e.clientX;
+            const clientY = e.type.startsWith('touch') ? e.touches[0].clientY : e.clientY;
+
+            // Spawn directly centered at the mouse/touch coordinates within the canvas
+            const targetX = clientX - canvasRect.left - 24; // 24px is half of 48px counter
+            const targetY = clientY - canvasRect.top - 24;
+
+            if (type === 'pair') {
+                // Spawn a zero pair closely side-by-side
+                const posObj = spawnCounter('positive', targetX - 20, targetY);
+                const negObj = spawnCounter('negative', targetX + 20, targetY);
+                
+                // Immediately start dragging the positive counter
+                startDrag(e, posObj);
+            } else {
+                const counterObj = spawnCounter(type, targetX, targetY);
+                // Immediately start dragging the spawned counter
+                startDrag(e, counterObj);
+            }
+
+            if (e.cancelable) e.preventDefault();
+        }
+
+        // Spawn Counter Functionality
+        function spawnCounter(type, customX = null, customY = null) {
+            const canvasRect = workingCanvas.getBoundingClientRect();
+            
+            // Generate coordinates inside the workspace if not provided
+            const x = customX !== null ? customX : (Math.random() * (canvasRect.width - 70) + 10);
+            const y = customY !== null ? customY : (Math.random() * (canvasRect.height - 70) + 10);
+
+            counterIdSeq++;
+            const counterId = `counter-${counterIdSeq}`;
+
+            // Create DOM Element
+            const el = document.createElement('div');
+            el.id = counterId;
+            el.className = `absolute w-12 h-12 rounded-full flex items-center justify-center text-xl font-black select-none shadow-md counter-grab animate-pop z-10`;
+            
+            if (type === 'positive') {
+                el.className += ' bg-yellow-400 border-2 border-yellow-300 text-slate-900';
+                el.innerText = '+';
+            } else {
+                el.className += ' bg-red-500 border-2 border-red-400 text-white';
+                el.innerText = '-';
+            }
+
+            // Create individual Delete Button on hover/tap
+            const deleteBtn = document.createElement('button');
+            deleteBtn.className = 'absolute -top-1.5 -right-1.5 w-5 h-5 bg-slate-800 text-white rounded-full text-[10px] font-bold flex items-center justify-center opacity-0 hover:bg-red-600 transition duration-150 shadow-sm z-20';
+            deleteBtn.innerHTML = '&times;';
+            deleteBtn.title = "Delete Counter";
+            el.appendChild(deleteBtn);
+
+            // Positioning
+            el.style.left = `${x}px`;
+            el.style.top = `${y}px`;
+
+            // Append to canvas
+            workingCanvas.appendChild(el);
+
+            // Push to internal state
+            const counterObj = {
+                id: counterId,
+                type: type,
+                x: x,
+                y: y,
+                element: el
+            };
+            counters.push(counterObj);
+
+            // Interaction Event Listeners
+            el.addEventListener('mousedown', (e) => startDrag(e, counterObj));
+            el.addEventListener('touchstart', (e) => startDrag(e, counterObj), { passive: false });
+
+            // Make delete button active
+            deleteBtn.addEventListener('click', (e) => {
+                e.stopPropagation(); // prevent drag trigger
+                removeCounter(counterId);
+            });
+
+            // Show delete button on mouse hover
+            el.addEventListener('mouseenter', () => deleteBtn.style.opacity = '1');
+            el.addEventListener('mouseleave', () => deleteBtn.style.opacity = '0');
+
+            updateCounterCounts();
+            return counterObj;
+        }
+
+        // Remove single counter
+        function removeCounter(id) {
+            const idx = counters.findIndex(c => c.id === id);
+            if (idx > -1) {
+                const c = counters[idx];
+                c.element.classList.remove('animate-pop');
+                c.element.classList.add('animate-dissolve');
+                setTimeout(() => {
+                    c.element.remove();
+                }, 390);
+                counters.splice(idx, 1);
+            }
+            setTimeout(updateCounterCounts, 400);
+        }
+
+        // Clear Board Function
+        function clearBoard(notify = true) {
+            counters.forEach(c => c.element.remove());
+            counters = [];
+            
+            // Clean ink drawings on full board reset
+            ctx2d.clearRect(0, 0, drawingCanvas.width, drawingCanvas.height);
+            updateCounterCounts();
+        }
+
+        // Update counts
+        function updateCounterCounts() {
+            const positives = counters.filter(c => c.type === 'positive').length;
+            const negatives = counters.filter(c => c.type === 'negative').length;
+            const net = positives - negatives;
+
+            countPosSpan.textContent = positives;
+            countNegSpan.textContent = negatives;
+            
+            // Format net visual representation
+            if (net > 0) {
+                countNetSpan.textContent = `+${net}`;
+                countNetSpan.className = 'font-bold text-xl text-yellow-600';
+            } else if (net < 0) {
+                countNetSpan.textContent = net;
+                countNetSpan.className = 'font-bold text-xl text-red-600';
+            } else {
+                countNetSpan.textContent = '0';
+                countNetSpan.className = 'font-bold text-xl text-slate-500';
+            }
+
+            // Toggle empty display message
+            if (counters.length === 0) {
+                emptyCanvasMessage.classList.remove('hidden');
+            } else {
+                emptyCanvasMessage.classList.add('hidden');
+            }
+        }
+
+        // Dragging Logic
+        function startDrag(e, counterObj) {
+            if (activeTool !== 'drag') return; // Blocks drag actions during drawing sessions
+
+            // Bring dragged element to top
+            counters.forEach(c => c.element.style.zIndex = '10');
+            counterObj.element.style.zIndex = '30';
+
+            activeDragCounter = counterObj;
+
+            // Make trash zone visible/alert
+            trashZone.classList.add('opacity-80', 'border-red-400', 'text-red-500');
+
+            const clientX = e.type.startsWith('touch') ? e.touches[0].clientX : e.clientX;
+            const clientY = e.type.startsWith('touch') ? e.touches[0].clientY : e.clientY;
+
+            const rect = counterObj.element.getBoundingClientRect();
+            // Calculate cursor offset relative to top-left of dragged element
+            dragOffsetX = clientX - rect.left;
+            dragOffsetY = clientY - rect.top;
+
+            if (e.cancelable) e.preventDefault();
+        }
+
+        // Handle touch & mouse drags correctly
+        function handleDrag(e) {
+            if (!activeDragCounter || activeTool !== 'drag') return;
+
+            const clientX = e.type.startsWith('touch') ? e.touches[0].clientX : e.clientX;
+            const clientY = e.type.startsWith('touch') ? e.touches[0].clientY : e.clientY;
+
+            const canvasRect = workingCanvas.getBoundingClientRect();
+
+            // Desired absolute position on page
+            let pageX = clientX - dragOffsetX;
+            let pageY = clientY - dragOffsetY;
+
+            // Convert to relative canvas coordinate
+            let relativeX = pageX - canvasRect.left;
+            let relativeY = pageY - canvasRect.top;
+
+            // Bounds restriction (size of counter is 48px)
+            const padding = 2;
+            const minX = padding;
+            const maxX = canvasRect.width - 48 - padding;
+            const minY = padding;
+            const maxY = canvasRect.height - 48 - padding;
+
+            if (relativeX < minX) relativeX = minX;
+            if (relativeX > maxX) relativeX = maxX;
+            if (relativeY < minY) relativeY = minY;
+            if (relativeY > maxY) relativeY = maxY;
+
+            // Apply style update
+            activeDragCounter.x = relativeX;
+            activeDragCounter.y = relativeY;
+            activeDragCounter.element.style.left = `${relativeX}px`;
+            activeDragCounter.element.style.top = `${relativeY}px`;
+
+            // Check if hovering over Trash Zone
+            const trashRect = trashZone.getBoundingClientRect();
+            const counterRect = activeDragCounter.element.getBoundingClientRect();
+            const isOverTrash = !(counterRect.right < trashRect.left || 
+                                  counterRect.left > trashRect.right || 
+                                  counterRect.bottom < trashRect.top || 
+                                  counterRect.top > trashRect.bottom);
+
+            if (isOverTrash) {
+                trashZone.classList.add('bg-red-100', 'scale-110');
+                trashZone.classList.remove('bg-slate-100');
+            } else {
+                trashZone.classList.remove('bg-red-100', 'scale-110');
+                trashZone.classList.add('bg-slate-100');
+            }
+
+            if (e.cancelable) e.preventDefault();
+        }
+
+        function endDrag() {
+            if (!activeDragCounter) return;
+
+            const draggedEl = activeDragCounter;
+            activeDragCounter = null;
+
+            // Reset Trash Zone Visual Styling
+            trashZone.classList.remove('opacity-80', 'border-red-400', 'text-red-500', 'bg-red-100', 'scale-110');
+            trashZone.classList.add('opacity-30');
+
+            // Evaluate if item was dropped in trash zone
+            const trashRect = trashZone.getBoundingClientRect();
+            const counterRect = draggedEl.element.getBoundingClientRect();
+            const isOverTrash = !(counterRect.right < trashRect.left || 
+                                  counterRect.left > trashRect.right || 
+                                  counterRect.bottom < trashRect.top || 
+                                  counterRect.top > trashRect.bottom);
+
+            if (isOverTrash) {
+                removeCounter(draggedEl.id);
+                return;
+            }
+
+            // Check for Automatic Zero-Pair Cancellation on Drop
+            const threshold = 40; // Overlapping cancellation radius
+            for (let i = 0; i < counters.length; i++) {
+                const target = counters[i];
+                if (target.id !== draggedEl.id && target.type !== draggedEl.type) {
+                    const dx = target.x - draggedEl.x;
+                    const dy = target.y - draggedEl.y;
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+
+                    if (dist < threshold) {
+                        // Dissolve both overlapping opposite counters
+                        removeCounter(target.id);
+                        removeCounter(draggedEl.id);
+                        break;
+                    }
+                }
+            }
+        }
+
+        // Show Hints Panel
+        function showGuidanceHint() {
+            const q = questions[currentQuestionIdx];
+            const absMultiplier = Math.abs(q.multiplier);
+            const absMultiplicand = Math.abs(q.multiplicand);
+
+            // Craft dynamic guidance text
+            let signRule = "";
+            let stepsHTML = "";
+
+            if (q.multiplier > 0 && q.multiplicand > 0) {
+                signRule = `<strong>Positive &times; Positive:</strong> Since both numbers are positive, we represent this as adding simple groups of positive numbers. The result will always be positive!`;
+                stepsHTML = `
+                    <li>Drag <strong>Yellow (+1)</strong> counters from the supply deck.</li>
+                    <li>Arrange them into <strong>${q.multiplier} rows/groups</strong> of <strong>${q.multiplicand} counters</strong>.</li>
+                    <li><em>Optional:</em> Switch to the <strong>✏️ Pen</strong> tool and draw loops around each group to organize!</li>
+                    <li>Type the total count (<strong>${q.multiplier * q.multiplicand}</strong>) in the solution input field and verify.</li>
+                `;
+            } else if (q.multiplier > 0 && q.multiplicand < 0) {
+                signRule = `<strong>Positive &times; Negative:</strong> Adding groups of negative numbers. The result represents a cumulative negative quantity.`;
+                stepsHTML = `
+                    <li>Drag <strong>Red (-1)</strong> counters from the supply deck.</li>
+                    <li>Form <strong>${q.multiplier} groups</strong> containing <strong>${absMultiplicand} negative counters</strong> each.</li>
+                    <li><em>Optional:</em> Switch to the <strong>✏️ Pen</strong> tool and circle each group to visualize the math.</li>
+                    <li>The net value of your board will equal the final product (<strong>${q.multiplier * q.multiplicand}</strong>).</li>
+                `;
+            } else if (q.multiplier < 0 && q.multiplicand > 0) {
+                signRule = `<strong>Negative &times; Positive:</strong> "Negative multiplier" means <strong>taking away</strong> groups from zero. To perform subtraction from zero, we must populate the board with neutral <strong>Zero Pairs</strong> first.`;
+                stepsHTML = `
+                    <li>Drag <strong>Zero Pair (0)</strong> from the supply deck repeatedly until you have spawned exactly <strong>${absMultiplier * absMultiplicand} pairs</strong>.</li>
+                    <li>From these neutral pairs, <strong>"Take Away"</strong> (delete) exactly <strong>${absMultiplier} groups of ${absMultiplicand} positive yellow counters</strong> by dragging them into the bottom-right trash can.</li>
+                    <li>Notice that deleting the yellow positive counters leaves only red negative counters behind!</li>
+                    <li>The net board value matches the answer (<strong>${q.multiplier * q.multiplicand}</strong>).</li>
+                `;
+            } else {
+                // Negative * Negative
+                signRule = `<strong>Negative &times; Negative:</strong> Removing groups of negative numbers from zero. Since you are taking away negatives, you are left with positive counters. This explains why a negative times a negative equals a positive!`;
+                stepsHTML = `
+                    <li>Drag exactly <strong>${absMultiplier * absMultiplicand} Zero Pairs</strong> from the deck onto the board.</li>
+                    <li>To multiply by ${q.multiplier}, <strong>"Take Away"</strong> (delete) exactly <strong>${absMultiplier} groups of ${absMultiplicand} red negative counters</strong> into the trash can.</li>
+                    <li>Check the remaining board: only positive yellow counters are left!</li>
+                    <li>Enter the positive answer in the input box (<strong>${q.multiplier * q.multiplicand}</strong>).</li>
+                `;
+            }
+
+            hintDesc.innerHTML = signRule;
+            hintSteps.innerHTML = stepsHTML;
+            hintModal.classList.remove('hidden');
+        }
+
+        // Verify Student Working & Input Answer
+        function checkWorkingModel() {
+            const q = questions[currentQuestionIdx];
+            const expectedProduct = q.multiplier * q.multiplicand;
+            
+            const userAnsStr = answerInput.value.trim();
+            if (userAnsStr === "") {
+                showModal(false, "Incomplete Solution", "Please enter your numeric calculation answer in the input box first!");
+                return;
+            }
+
+            const userAnsInt = parseInt(userAnsStr, 10);
+            
+            // Check numeric answer
+            if (userAnsInt !== expectedProduct) {
+                showModal(false, "Incorrect Numeric Answer", `Your calculated numerical result is incorrect. Try rethinking the signs: ${q.multiplier} multiplied by ${q.multiplicand < 0 ? `(${q.multiplicand})` : q.multiplicand}.`);
+                return;
+            }
+
+            // Check if counters model matches the question conceptually
+            const posCount = counters.filter(c => c.type === 'positive').length;
+            const negCount = counters.filter(c => c.type === 'negative').length;
+            const netValue = posCount - negCount;
+
+            if (netValue !== expectedProduct) {
+                showModal(false, "Model Discrepancy", `Your math answer is correct (${expectedProduct}), but your counter board model currently represents <strong>${netValue}</strong>. Adjust the counters on your canvas to match the expected answer!`);
+                return;
+            }
+
+            // Pedagogical check - did they actually model negative multiplication correctly using zero pairs or is it empty?
+            if (q.multiplier < 0 && (posCount === 0 && negCount === 0)) {
+                showModal(false, "No Model Formed", "For negative multipliers, model the problem on the board using zero pairs to visualize how we subtract values from zero.");
+                return;
+            }
+
+            // Successfully Verified!
+            solvedQuestions.add(q.id);
+            localStorage.setItem('integer_mult_solved', JSON.stringify(Array.from(solvedQuestions)));
+            updateProgressTracker();
+            renderQuestionsGrid();
+            
+            triggerConfetti();
+
+            // Custom description of success based on factors
+            let explanations = `Excellent! Your model matches the arithmetic. `;
+            if (q.multiplier < 0) {
+                explanations += `By starting with zero pairs and taking away the ${q.multiplicand > 0 ? 'positive' : 'negative'} counters, you correctly modeled subtracting groups of integers from zero, leaving a net value of <strong>${expectedProduct}</strong>.`;
+            } else {
+                explanations += `You modeled ${q.multiplier} groups of ${q.multiplicand} counters, which results in a net value of <strong>${expectedProduct}</strong>.`;
+            }
+
+            showModal(true, "Outstanding Work!", explanations);
+        }
+
+        // Show standard response modal
+        function showModal(isSuccess, title, message) {
+            modalTitle.textContent = title;
+            modalMessage.innerHTML = message;
+
+            if (isSuccess) {
+                modalIconContainer.className = "w-16 h-16 rounded-full flex items-center justify-center mb-4 bg-yellow-100 text-yellow-600";
+                modalIconContainer.innerHTML = `
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10 text-yellow-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                `;
+                // Show next question button if not last
+                if (currentQuestionIdx < questions.length - 1) {
+                    modalBtnNext.classList.remove('hidden');
+                } else {
+                    modalBtnNext.classList.add('hidden');
+                }
+            } else {
+                modalIconContainer.className = "w-16 h-16 rounded-full flex items-center justify-center mb-4 bg-red-100 text-red-600";
+                modalIconContainer.innerHTML = `
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                    </svg>
+                `;
+                modalBtnNext.classList.add('hidden');
+            }
+
+            feedbackModal.classList.remove('hidden');
+        }
+
+        // Custom particles/confetti for celebration
+        const confCanvas = document.getElementById('confetti-canvas');
+        const ctx = confCanvas.getContext('2d');
+        let confetti = [];
+        let animationFrameId = null;
+
+        function triggerConfetti() {
+            confCanvas.classList.remove('hidden');
+            confCanvas.width = window.innerWidth;
+            confCanvas.height = window.innerHeight;
+
+            confetti = [];
+            for (let i = 0; i < 120; i++) {
+                confetti.push({
+                    x: Math.random() * confCanvas.width,
+                    y: Math.random() * confCanvas.height - confCanvas.height,
+                    r: Math.random() * 6 + 4,
+                    d: Math.random() * confCanvas.height,
+                    color: `hsl(${Math.random() * 360}, 90%, 60%)`,
+                    tilt: Math.random() * 10 - 5,
+                    tiltAngleIncremental: Math.random() * 0.07 + 0.02,
+                    tiltAngle: 0
+                });
+            }
+
+            if (animationFrameId) cancelAnimationFrame(animationFrameId);
+            animateConfetti();
+
+            setTimeout(() => {
+                cancelAnimationFrame(animationFrameId);
+                confCanvas.classList.add('hidden');
+            }, 4000);
+        }
+
+        function animateConfetti() {
+            ctx.clearRect(0, 0, confCanvas.width, confCanvas.height);
+            
+            confetti.forEach((p, index) => {
+                p.tiltAngle += p.tiltAngleIncremental;
+                p.y += (Math.cos(p.d) + 3 + p.r / 2) / 2;
+                p.tilt = Math.sin(p.tiltAngle - index / 3) * 15;
+
+                ctx.beginPath();
+                ctx.lineWidth = p.r;
+                ctx.strokeStyle = p.color;
+                ctx.moveTo(p.x + p.tilt + p.r / 2, p.y);
+                ctx.lineTo(p.x + p.tilt, p.y + p.tilt + p.r / 2);
+                ctx.stroke();
+
+                // Reset loop
+                if (p.y > confCanvas.height) {
+                    confetti[index] = {
+                        x: Math.random() * confCanvas.width,
+                        y: -20,
+                        r: p.r,
+                        d: p.d,
+                        color: p.color,
+                        tilt: p.tilt,
+                        tiltAngleIncremental: p.tiltAngleIncremental,
+                        tiltAngle: p.tiltAngle
+                    };
+                }
+            });
+
+            animationFrameId = requestAnimationFrame(animateConfetti);
+        }
+
+        function updateProgressTracker() {
+            const count = solvedQuestions.size;
+            document.getElementById('progress-text').textContent = `${count} / 12 Solved`;
+            const pct = (count / 12) * 100;
+            document.getElementById('progress-bar').style.width = `${pct}%`;
+        }
+    </script>
+</body>
+</html>
